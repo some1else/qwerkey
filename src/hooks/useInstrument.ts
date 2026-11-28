@@ -17,7 +17,7 @@ export function useInstrument() {
     const unsubscribe = runtime.subscribe(next => {
       for (const key of next.keys) pressed.add(key);
       for (const pitch of next.active) pitches.add(pitch);
-      if (next.enabled !== previous.enabled || next.mode !== previous.mode || next.parameters !== previous.parameters || next.ports !== previous.ports || next.interaction !== previous.interaction || next.busy !== previous.busy || next.error !== previous.error) {
+      if (next.enabled !== previous.enabled || next.mode !== previous.mode || next.parameters !== previous.parameters || next.ports !== previous.ports || next.interaction !== previous.interaction || next.busy !== previous.busy || next.error !== previous.error || next.transposeOffset !== previous.transposeOffset) {
         cancelAnimationFrame(frame); frame = 0;
         pressed.clear(); pitches.clear(); setState(next);
       } else if (!frame) {
@@ -39,7 +39,7 @@ export function useInstrument() {
       if (!runtime.getSnapshot().enabled) return;
       const key = byCode.get(event.keyCode);
       if (!key) { if (event.key !== 'Tab') event.preventDefault(); return; }
-      event.preventDefault(); runtime.press(`keyboard:${key.code}`, { pitch: key.noteNumber, mapping: key });
+      event.preventDefault(); runtime.pressComputerKey(`keyboard:${key.code}`, key);
     };
     const down = (event: KeyboardEvent) => keyboard(event, true);
     const up = (event: KeyboardEvent) => keyboard(event, false);

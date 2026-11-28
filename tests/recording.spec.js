@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { rolldown } from "rolldown";
 let recording, midiFile, clipNotes, applyRollEdits, startLoop;
 test.beforeAll(async () => {
@@ -162,6 +163,26 @@ test("buffer records live notes and loops without recording itself", async ({
   await page.setViewportSize({ width: 1000, height: 900 });
   await page.screenshot({ path: "/tmp/qwerkey-buffer.png" });
   expect(errors).toEqual([]);
+});
+
+test("keyboard transposition preserves existing and newly recorded MIDI pitches", async ({ page }) => {
+  await page.goto("./");
+  await page.locator("#enabler").click();
+  await page.keyboard.press("y");
+  await page.getByRole("button", { name: /^Right/ }).click();
+  await page.keyboard.down("f");
+  await page.getByRole("button", { name: /^Up/ }).click();
+  await page.keyboard.up("f");
+  await page.getByRole("tab", { name: "Melody" }).click();
+  await expect(page.locator(".roll_note")).toHaveCount(2);
+  await expect(page.getByRole("group", { name: "Keyboard transposition" })).toBeHidden();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download", exact: true }).click(),
+  ]);
+  const { events } = parse(await readFile(await download.path()));
+  expect(events.filter(event => event.status === 0x90).map(event => event.pitch)).toEqual([69, 58]);
+  expect(events.filter(event => event.status === 0x80).map(event => event.pitch)).toEqual([69, 58]);
 });
 
 test("MIDI input retains channel and velocities during loop playback", async ({

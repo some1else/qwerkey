@@ -81,3 +81,24 @@ export const mappings: readonly Readonly<KeyMapping>[] = Object.values(definitio
     colorClass: key.black ? 'black_key raised_key' : 'white_key',
   };
 });
+
+export const minTranspose = -Math.min(...mappings.map(key => key.noteNumber));
+export const maxTranspose = 127 - Math.max(...mappings.map(key => key.noteNumber));
+
+const pitchNames = ['C ', 'C#', 'D ', 'D#', 'E ', 'F ', 'F#', 'G ', 'G#', 'A ', 'A#', 'B '];
+
+export function transposeKey(key: Readonly<KeyMapping>, offset: number): Readonly<KeyMapping> {
+  if (offset === 0) return key;
+  const noteNumber = key.noteNumber + offset;
+  const name = pitchNames[noteNumber % 12]!;
+  const black = name.endsWith('#');
+  return {
+    ...key,
+    noteNumber,
+    // Qwerkey labels middle C as C3.
+    note: name + (Math.floor(noteNumber / 12) - 2),
+    frequency: 440 * 2 ** ((noteNumber - 69) / 12),
+    black,
+    colorClass: black ? 'black_key raised_key' : 'white_key',
+  };
+}

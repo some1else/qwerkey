@@ -90,6 +90,22 @@ test('reflects incoming MIDI notes on both keyboards', async ({ page }) => {
   await expect(page.locator('.key_active')).toHaveCount(0);
 });
 
+test('transposes outgoing MIDI and releases the pitch held before a reset', async ({ page }) => {
+  await openApp(page);
+  const key = page.locator('.computer_keys [data-code="70"]');
+  await page.getByRole('button', { name: /^Right/ }).click();
+  await page.keyboard.down('f');
+  await expect(page.locator('.piano_keys .key_62')).toHaveClass(/key_active/);
+  await page.getByRole('button', { name: 'Reset transposition' }).click();
+  await expect(key).toHaveClass(/key_active/);
+  await key.click();
+  await page.keyboard.up('f');
+  await expect(page.locator('.key_active')).toHaveCount(0);
+  expect(await page.evaluate(() => window.midiMessages)).toEqual([
+    [144, 62, 64], [144, 58, 64], [128, 58, 64], [128, 62, 64],
+  ]);
+});
+
 for (const mode of ['input', 'output', 'none', 'denied', 'unsupported']) {
   test(`works with MIDI mode ${mode}`, async ({ page }) => {
     await openApp(page, mode);

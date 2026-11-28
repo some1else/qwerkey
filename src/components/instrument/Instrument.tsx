@@ -8,6 +8,15 @@ import PianoKeyboard from "./PianoKeyboard";
 import AudioParameters from "./AudioParameters";
 import MidiPorts from "./MidiPorts";
 import { ComputerKeyboard } from "./Keyboards";
+
+const transposeButtons = [
+  { position: "up", symbol: "↑", label: "Up (−3 semitones)", step: -3 },
+  { position: "left", symbol: "←", label: "Left (−4 semitones)", step: -4 },
+  { position: "reset", symbol: "↺", label: "Reset transposition", step: null },
+  { position: "right", symbol: "→", label: "Right (+4 semitones)", step: 4 },
+  { position: "down", symbol: "↓", label: "Down (+3 semitones)", step: 3 },
+] as const;
+
 export default function Instrument() {
   const [tab, setTab] = useState<"keyboard" | "buffer">("keyboard");
   const { state, ready, safari, controller, instrument, focus } =
@@ -44,15 +53,13 @@ export default function Instrument() {
       event.target instanceof Element
         ? event.target.closest<HTMLElement>(".key")
         : null;
-    if (!key?.dataset.pitch) return;
+    if (!key) return;
+    const mapping = mappings.find((item) => item.code === Number(key.dataset.code));
+    if (!mapping) return;
     event.preventDefault();
     key.setPointerCapture(event.pointerId);
     focus();
-    const pitch = Number(key.dataset.pitch);
-    const mapping = key.dataset.code
-      ? mappings.find((item) => item.code === Number(key.dataset.code))
-      : mappings.find((item) => item.noteNumber === pitch);
-    controller.current.press(`pointer:${event.pointerId}`, { pitch, mapping });
+    controller.current.pressComputerKey(`pointer:${event.pointerId}`, mapping);
   }
   return (
     <>
@@ -121,6 +128,18 @@ export default function Instrument() {
           {tab !== "buffer" && (
             <>
               <ComputerKeyboard state={state} onPointerDown={pointerDown} />
+              <div className="transpose_controls" role="group" aria-label="Keyboard transposition">
+                {transposeButtons.map(({ position, symbol, label, step }) => (
+                  <button key={position} type="button" style={{ gridArea: position }}
+                    aria-label={label} disabled={!state.enabled}
+                    onClick={event => {
+                      controller.current?.transpose(step);
+                      if (event.detail > 0) focus();
+                    }}>
+                    {symbol}
+                  </button>
+                ))}
+              </div>
               <PianoKeyboard
                 key={state.interaction}
                 state={state}

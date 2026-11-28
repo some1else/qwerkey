@@ -285,6 +285,38 @@ a {
 }
 
 .keys .key { touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+
+#keyboard-panel { position: relative; }
+.transpose_controls {
+  display: grid;
+  grid-template-areas: ". up ." "left reset right" ". down .";
+  grid-template-columns: repeat(3, 2.75rem);
+  grid-auto-rows: 2.75rem;
+  gap: .25rem;
+  width: max-content;
+  margin: 1rem 0 0 max(.5rem, calc(50% - 22rem));
+}
+.transpose_controls button {
+  padding: 0;
+  border: 1px solid #999;
+  border-radius: .375rem;
+  background: #292929;
+  color: white;
+  font: inherit;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+.transpose_controls button:hover { border-color: orange; }
+.transpose_controls button:focus-visible { outline: 2px solid orange; outline-offset: 2px; }
+@media (min-width: 1000px) {
+  .transpose_controls {
+    position: absolute;
+    bottom: 0;
+    left: calc(50% - 31rem);
+    margin: 0;
+  }
+}
+
 .piano_scroll {
 	max-width: 100%;
 	overflow-x: auto;

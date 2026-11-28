@@ -10,7 +10,7 @@ export default function PianoKeyboard({ state, controller }: { state: Snapshot; 
       activeNotes={[...state.active]}
       onNoteOn={(pitch, details) => {
         if (!controller?.getSnapshot().enabled) { details.cancel(); return; }
-        controller.press(owner(pitch, details.event), { pitch, mapping: mappings.find(key => key.noteNumber === pitch) });
+        controller.press(owner(pitch, details.event), { pitch });
       }} onNoteOff={(pitch, details) => controller?.release(owner(pitch, details.event))}>
       <Piano.Keys>{pitch => {
         const mapping = mappings.find(key => key.noteNumber === pitch);

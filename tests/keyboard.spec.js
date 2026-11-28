@@ -21,6 +21,43 @@ test('renders the keyboards and concert A', async ({ page }) => {
   await expect(a.locator('.hz')).toHaveText('440 Hz');
 });
 
+test('transposition controls update the computer keyboard and live synth pitch', async ({ page }) => {
+  await page.evaluate(() => {
+    window.startedFrequencies = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      window.startedFrequencies.push(this.frequency.value);
+      return start.apply(this, args);
+    };
+  });
+  await page.locator('#enabler').click();
+  const key = page.locator('.computer_keys [data-code="70"]');
+  const reset = page.getByRole('button', { name: 'Reset transposition' });
+  for (const [direction, pitch, note] of [
+    ['Up', 55, 'G 2'], ['Right', 62, 'D 3'], ['Down', 61, 'C#3'], ['Left', 54, 'F#2'],
+  ]) {
+    await page.getByRole('button', { name: new RegExp(`^${direction}`) }).click();
+    await expect(key).toHaveAttribute('data-pitch', String(pitch));
+    await expect(key.locator('.note')).toHaveText(note);
+    await expect(key.locator('.hz')).toHaveText(`${Math.round(440 * 2 ** ((pitch - 69) / 12))} Hz`);
+    await expect(key).toHaveClass(note.includes('#') ? /black_key/ : /white_key/);
+    await reset.click();
+    await expect(key.locator('.note')).toHaveText('A#2');
+  }
+  const up = page.getByRole('button', { name: /^Up/ });
+  await up.focus();
+  await page.keyboard.press('Space');
+  await expect(up).toBeFocused();
+  await up.click();
+  await expect(key).toHaveAttribute('data-pitch', '52');
+  await key.click();
+  const frequencies = await page.evaluate(() => window.startedFrequencies);
+  expect(frequencies).toHaveLength(2);
+  for (const frequency of frequencies) expect(frequency).toBeCloseTo(440 * 2 ** ((52 - 69) / 12), 3);
+  await page.getByRole('button', { name: /^Down/ }).click();
+  await expect(key).toHaveAttribute('data-pitch', '55');
+});
+
 test('highlights chords and releases individual notes', async ({ page }) => {
   await page.locator('#enabler').click();
   await page.keyboard.down('y');
