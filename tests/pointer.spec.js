@@ -35,13 +35,19 @@ for (const [width, height] of [[375, 667], [666, 667], [667, 375], [668, 375], [
       expect(instrument.y).toBeGreaterThanOrEqual(0);
     }
     const layoutWidth = Math.max(667, width);
-    const bounds = await page.locator('.computer_keys .key, .mode_switch').evaluateAll(elements => elements.map(element => {
+    const bounds = await page.locator('.computer_keys .key, .transpose_controls, .mode_switch').evaluateAll(elements => elements.map(element => {
       const box = element.getBoundingClientRect();
       return { left: box.left, right: box.right };
     }));
     for (const box of bounds) {
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(layoutWidth);
+    }
+    for (const [name, row] of [[/^Up/, 3], [/^Reset transposition/, 2], [/^Down/, 1]]) {
+      const control = await page.getByRole('button', { name }).boundingBox();
+      const key = await page.locator(`.computer_keys .row_${row} .key`).first().boundingBox();
+      expect(control.x + control.width).toBeLessThanOrEqual(key.x);
+      expect(control.y + control.height / 2).toBeCloseTo(key.y + key.height / 2, 0);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(layoutWidth);
     if (width < 667) {
@@ -76,6 +82,7 @@ test('two real touch contacts form a chord and release independently', async ({ 
   await page.goto('./');
   await observeAudio(page);
   const client = await context.newCDPSession(page);
+  await page.locator('.computer_keys .key_6_3').scrollIntoViewIfNeeded();
   const points = [];
   for (const [id, selector] of [[1, '.key_6_3'], [2, '.key_5_3']]) {
     const box = await page.locator(`.computer_keys ${selector}`).boundingBox();
@@ -92,6 +99,7 @@ test('two real touch contacts form a chord and release independently', async ({ 
   expect(await page.evaluate(() => window.audioCalls.releases)).toBe(2);
   await expect(page.locator('.key_active')).toHaveCount(0);
   // Swipe in the strip below the playable keys without starting another note.
+  await page.evaluate(() => window.scrollTo(0, window.scrollY));
   const piano = await page.locator('.piano_keys').boundingBox();
   const y = piano.y + piano.height + 12;
   await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 3, x: 320, y }] });

@@ -44,12 +44,27 @@ a {
 	margin-left: calc(var(--key-width) * .5);
 }
 
-.computer_keys {
-	/* Include the widest row offset when fitting the grid to the viewport. */
-	--key-width: min(4rem, calc((max(667px, 100vw) - 2rem) / 11));
+.computer_keyboard {
+	--transpose-button-size: 2.75rem;
+	--transpose-gap: .25rem;
+	--transpose-width: calc(3 * var(--transpose-button-size) + 2 * var(--transpose-gap));
+	--keyboard-gap: .5rem;
+	--keyboard-max-width: 44rem;
+	/* Reserve room for the pad and the widest row offset. */
+	--pad-space: calc(var(--transpose-width) + var(--keyboard-gap));
+	--key-width: min(calc(var(--keyboard-max-width) / 11), calc((max(667px, 100vw) - 2rem - var(--pad-space)) / 11));
 	--key-height: max(3rem, var(--key-width));
-	width: calc(var(--key-width) * 11);
+	display: flex;
+	justify-content: center;
+	align-items: flex-end;
+	gap: var(--keyboard-gap);
 	margin: 2rem auto 0;
+	/* Keep the keys centered with the piano when there is room on both sides. */
+	padding-inline-end: clamp(0px, calc(100% - var(--keyboard-max-width) - var(--pad-space)), var(--pad-space));
+}
+.computer_keys {
+	width: calc(var(--key-width) * 11);
+	flex-shrink: 0;
 	line-height: var(--key-height);
 	text-align: center;
 }
@@ -286,17 +301,16 @@ a {
 
 .keys .key { touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
 
-#keyboard-panel { position: relative; }
 .transpose_controls {
   display: grid;
   grid-template-areas: ". up ." "left reset right" ". down .";
-  grid-template-columns: repeat(3, 2.75rem);
-  grid-auto-rows: 2.75rem;
-  gap: .25rem;
-  width: max-content;
-  margin: 1rem 0 0 max(.5rem, calc(50% - 22rem));
+  grid-template-columns: repeat(3, var(--transpose-button-size));
+  grid-auto-rows: var(--key-height);
+  column-gap: var(--transpose-gap);
+  align-items: center;
 }
 .transpose_controls button {
+  height: var(--transpose-button-size);
   padding: 0;
   border: 1px solid #999;
   border-radius: .375rem;
@@ -308,14 +322,6 @@ a {
 }
 .transpose_controls button:hover { border-color: orange; }
 .transpose_controls button:focus-visible { outline: 2px solid orange; outline-offset: 2px; }
-@media (min-width: 1000px) {
-  .transpose_controls {
-    position: absolute;
-    bottom: 0;
-    left: calc(50% - 31rem);
-    margin: 0;
-  }
-}
 
 .piano_scroll {
 	max-width: 100%;
@@ -342,7 +348,7 @@ a {
 }
 @media (max-width: 667px) {
 	.mode_switch { display: flex; }
-	.computer_keys { margin-top: 0; }
+	.computer_keyboard { margin-top: 0; }
 	.piano_scroll { margin-top: 1.5rem; }
 	.sound_controls { margin-top: 1rem; }
 	.midi_port select, .mode_switch button { min-height: 44px; }

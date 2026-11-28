@@ -127,18 +127,20 @@ export default function Instrument() {
         <div role="tabpanel" id="keyboard-panel" aria-labelledby={state.mode === "audio" ? "audio-mode" : "midi-mode"} hidden={tab !== "keyboard"}>
           {tab !== "buffer" && (
             <>
-              <ComputerKeyboard state={state} onPointerDown={pointerDown} />
-              <div className="transpose_controls" role="group" aria-label="Keyboard transposition">
-                {transposeButtons.map(({ position, symbol, label, step }) => (
-                  <button key={position} type="button" style={{ gridArea: position }}
-                    aria-label={label} disabled={!state.enabled}
-                    onClick={event => {
-                      controller.current?.transpose(step);
-                      if (event.detail > 0) focus();
-                    }}>
-                    {symbol}
-                  </button>
-                ))}
+              <div className="computer_keyboard">
+                <div className="transpose_controls" role="group" aria-label="Keyboard transposition">
+                  {transposeButtons.map(({ position, symbol, label, step }) => (
+                    <button key={position} type="button" style={{ gridArea: position }}
+                      aria-label={label} disabled={!state.enabled}
+                      onClick={event => {
+                        controller.current?.transpose(step);
+                        if (event.detail > 0) focus();
+                      }}>
+                      {symbol}
+                    </button>
+                  ))}
+                </div>
+                <ComputerKeyboard state={state} onPointerDown={pointerDown} />
               </div>
               <PianoKeyboard
                 key={state.interaction}
