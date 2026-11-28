@@ -91,6 +91,10 @@ with explicit disposal, including protection against late permission responses.
 Audio still requires the enable button gesture and MIDI access is requested only
 on selection of MIDI mode.
 
+The [audio DSP chart](docs/audio-dsp.md) documents per-voice processing, the mix
+bus, parallel effects, and output protection. Run `npm run render:dsp` to render
+its Mermaid source to SVG, or pass an output `.png` path for a raster export.
+
 Type checking uses `astro check` and TypeScript 6, supported by the current Astro
 checker. The production build and Playwright tests use the same configured base.
 Migration tests bundle a separate React Strict Mode harness; no test route or
