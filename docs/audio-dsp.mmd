@@ -1,0 +1,117 @@
+%% Audio routing in src/audio.ts: startVoice -> createMixer.
+%% Solid arrows carry audio; dashed arrows carry control changes.
+%% Blue circles are the app's knobs. Purple nodes are note preparation.
+flowchart TB
+  accTitle: Qwerkey audio mode DSP chain
+  accDescr: Solid arrows trace audio from two oscillators per voice through filtering, envelope, attenuation, panning, the mix bus, parallel saturation and hall, and output protection. Dashed arrows connect all fifteen knobs to the devices or note preparation they control. Blue circles denote knobs and purple boxes denote note preparation.
+
+  classDef knob fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+  classDef preparation fill:#f3e5f5,stroke:#7b1fa2,color:#4a148c
+
+  kVoices(("Voices")):::knob
+  allocation["Voice allocation / stealing"]:::preparation
+  kVoices -.-> allocation
+  allocation -.->|voice count| voice
+
+  kSeed(("Seed")):::knob
+  kVariance(("Variance")):::knob
+  jitter["Seeded note-on jitter; velocity and attack"]:::preparation
+  kSeed -.-> jitter
+  kVariance -.-> jitter
+
+  subgraph voice["Per voice — 1–32 voices; default 8"]
+    direction TB
+    oscA["Oscillator A"]
+    oscB["Oscillator B"]
+    unison["Unison sum × 0.5"]
+    filter["Note-tracking lowpass"]
+    envelope["Velocity-scaled ADSR × 1/12"]
+    tone["Warmth: high-note attenuation"]
+    pan["Space: keyboard stereo pan"]
+    kOscillator(("Oscillator")):::knob
+    kTranspose(("Transpose")):::knob
+    kFrequency(("Frequency")):::knob
+    kResonance(("Resonance")):::knob
+    kAttack(("Attack")):::knob
+    kDecay(("Decay")):::knob
+    kSustain(("Sustain")):::knob
+    kRelease(("Release")):::knob
+    kOscillator -.->|waveform| oscA
+    kOscillator -.->|waveform| oscB
+    kTranspose -.->|pitch| oscA
+    kTranspose -.->|pitch| oscB
+    kTranspose -.->|key tracking| filter
+    kFrequency -.->|cutoff| filter
+    kResonance -.->|Q| filter
+    kAttack -.-> envelope
+    kDecay -.-> envelope
+    kSustain -.-> envelope
+    kRelease -.-> envelope
+    oscA --> unison
+    oscB --> unison
+    unison --> filter --> envelope --> tone --> pan
+  end
+  jitter -.->|velocity and attack| envelope
+
+  subgraph bus["Shared mix bus"]
+    direction TB
+    submix["Sum voices × 0.5"]
+    inputGain["Gain: −12 to +12 dB"]
+    compressor["Bus compressor: −30 dB, 4:1"]
+    lowShelf["Brightness: 400 Hz low shelf"]
+    highShelf["Brightness: 2 kHz high shelf"]
+    makeup["Master makeup × 1.6"]
+    kGain(("Gain")):::knob
+    kBrightness(("Brightness")):::knob
+    kGain -.-> inputGain
+    kBrightness -.->|inverse gain| lowShelf
+    kBrightness -.->|gain| highShelf
+    submix --> inputGain --> compressor --> lowShelf --> highShelf --> makeup
+  end
+  pan --> submix
+
+  subgraph saturation["Parallel saturation — Warmth"]
+    direction TB
+    drive["Drive: 0 to +30 dB"]
+    saturator["Normalized tanh saturation; 4× oversampling"]
+    saturationReturn["Return: 0–1; default 0.06"]
+    drive --> saturator --> saturationReturn
+  end
+
+  subgraph reverb["Parallel hall — Space"]
+    direction TB
+    highpass["Mono send; highpass 180 Hz"]
+    lowpass["Lowpass 4.5 kHz"]
+    hall["Stereo convolution: 2.4 s; predelay 20 ms"]
+    wet["Return: 0–6; default 0.1"]
+    highpass --> lowpass --> hall --> wet
+  end
+
+  sum["Sum dry + saturation + hall; Warmth output trim"]
+  makeup -->|dry| sum
+  makeup --> drive
+  makeup --> highpass
+  saturationReturn --> sum
+  wet --> sum
+
+  kWarmth(("Warmth")):::knob
+  kWarmth -.->|high-note gain| tone
+  kWarmth -.->|drive gain| drive
+  kWarmth -.->|return gain| saturationReturn
+  kWarmth -.->|compensation gain| sum
+
+  kSpace(("Space")):::knob
+  kSpace -.->|detune during decay / release| oscA
+  kSpace -.->|detune during decay / release| oscB
+  kSpace -.->|stereo spread| pan
+  kSpace -.->|hall return gain| wet
+
+  subgraph protection["Output protection"]
+    direction TB
+    limiter["Limiter: −1 dB, 20:1"]
+    softClip["Soft clip: −3 dB knee; 4× oversampling"]
+    ceiling["Final sample ceiling: −1 dBFS; no oversampling"]
+    destination["AudioContext destination"]
+    limiter --> softClip --> ceiling --> destination
+  end
+  sum --> limiter
