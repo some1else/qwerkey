@@ -165,7 +165,7 @@ test("buffer records live notes and loops without recording itself", async ({
   expect(errors).toEqual([]);
 });
 
-test("keyboard transposition preserves existing and newly recorded MIDI pitches", async ({ page }) => {
+test("computer keys record the pitches they sound while existing notes and piano keys keep their pitches", async ({ page }) => {
   await page.goto("./");
   await page.locator("#enabler").click();
   await page.keyboard.press("y");
@@ -173,16 +173,20 @@ test("keyboard transposition preserves existing and newly recorded MIDI pitches"
   await page.keyboard.down("f");
   await page.getByRole("button", { name: /^Up/ }).click();
   await page.keyboard.up("f");
+  await page.locator('.computer_keys [data-code="70"]').click();
+  await page.locator('.piano_keys [data-pitch="58"]').click();
   await page.getByRole("tab", { name: "Melody" }).click();
-  await expect(page.locator(".roll_note")).toHaveCount(2);
+  await expect(page.locator(".roll_note")).toHaveCount(4);
   await expect(page.getByRole("group", { name: "Keyboard transposition" })).toBeHidden();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Download", exact: true }).click(),
   ]);
   const { events } = parse(await readFile(await download.path()));
-  expect(events.filter(event => event.status === 0x90).map(event => event.pitch)).toEqual([69, 58]);
-  expect(events.filter(event => event.status === 0x80).map(event => event.pitch)).toEqual([69, 58]);
+  expect(events.filter(event => event.status === 0x90).map(event => event.pitch)).toEqual([69, 62, 59, 58]);
+  expect(events.filter(event => event.status === 0x80).map(event => event.pitch)).toEqual([69, 62, 59, 58]);
+  await page.getByRole("tab", { name: "Synth" }).click();
+  await expect(page.locator('.computer_keys [data-code="70"]')).toHaveAttribute("data-pitch", "59");
 });
 
 test("MIDI input retains channel and velocities during loop playback", async ({

@@ -1,21 +1,11 @@
 import { useEffect, useState } from "react";
 import RecordedBuffer from "./RecordedBuffer";
-import type { PointerEvent } from "react";
-import { mappings } from "../../layout";
 import { useInstrument } from "../../hooks/useInstrument";
 import type { Mode } from "../../instrument/controller";
 import PianoKeyboard from "./PianoKeyboard";
 import AudioParameters from "./AudioParameters";
 import MidiPorts from "./MidiPorts";
 import { ComputerKeyboard } from "./Keyboards";
-
-const transposeButtons = [
-  { position: "up", symbol: "↑", label: "Up (−3 semitones)", step: -3 },
-  { position: "left", symbol: "←", label: "Left (−4 semitones)", step: -4 },
-  { position: "reset", symbol: "↺", label: "Reset transposition", step: null },
-  { position: "right", symbol: "→", label: "Right (+4 semitones)", step: 4 },
-  { position: "down", symbol: "↓", label: "Down (+3 semitones)", step: 3 },
-] as const;
 
 export default function Instrument() {
   const [tab, setTab] = useState<"keyboard" | "buffer">("keyboard");
@@ -45,21 +35,6 @@ export default function Instrument() {
       setTab("keyboard");
     }
     focus();
-  }
-  function pointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || !controller.current?.getSnapshot().enabled)
-      return;
-    const key =
-      event.target instanceof Element
-        ? event.target.closest<HTMLElement>(".key")
-        : null;
-    if (!key) return;
-    const mapping = mappings.find((item) => item.code === Number(key.dataset.code));
-    if (!mapping) return;
-    event.preventDefault();
-    key.setPointerCapture(event.pointerId);
-    focus();
-    controller.current.pressComputerKey(`pointer:${event.pointerId}`, mapping);
   }
   return (
     <>
@@ -125,29 +100,13 @@ export default function Instrument() {
           <RecordedBuffer controller={controller.current} visible={tab === "buffer"} />
         </div>
         <div role="tabpanel" id="keyboard-panel" aria-labelledby={state.mode === "audio" ? "audio-mode" : "midi-mode"} hidden={tab !== "keyboard"}>
+          <ComputerKeyboard controller={controller} state={state} visible={tab !== "buffer"} focus={focus} />
           {tab !== "buffer" && (
-            <>
-              <div className="computer_keyboard">
-                <div className="transpose_controls" role="group" aria-label="Keyboard transposition">
-                  {transposeButtons.map(({ position, symbol, label, step }) => (
-                    <button key={position} type="button" style={{ gridArea: position }}
-                      aria-label={label} disabled={!state.enabled}
-                      onClick={event => {
-                        controller.current?.transpose(step);
-                        if (event.detail > 0) focus();
-                      }}>
-                      {symbol}
-                    </button>
-                  ))}
-                </div>
-                <ComputerKeyboard state={state} onPointerDown={pointerDown} />
-              </div>
-              <PianoKeyboard
-                key={state.interaction}
-                state={state}
-                controller={controller.current}
-              />
-            </>
+            <PianoKeyboard
+              key={state.interaction}
+              state={state}
+              controller={controller.current}
+            />
           )}
         </div>
           <div className="output_controls">

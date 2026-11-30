@@ -1,6 +1,5 @@
 import { createRecording } from "./recording";
 import { createSynth, defaultParameters, type SynthParameters } from "../audio";
-import { mappings, minTranspose, maxTranspose, type KeyMapping } from "../layout";
 import { createMidi, type MidiPorts } from "../midi";
 
 import { validParameters } from "./parameters";
@@ -8,38 +7,32 @@ import { validParameters } from "./parameters";
 export type Mode = "audio" | "midi";
 export interface HeldNote {
   pitch: number;
-  recordingPitch?: number;
   channel?: number;
   velocity?: number;
   releaseVelocity?: number;
   origin?: "playback" | "preview";
   arrangementTime?: number;
-  mapping?: KeyMapping;
 }
 export interface Snapshot {
   interaction: number;
-  transposeOffset: number;
   parameters: Readonly<SynthParameters>;
   mode: Mode;
   enabled: boolean;
   busy: boolean;
   error: boolean;
   active: ReadonlySet<number>;
-  keys: ReadonlySet<number>;
-  inactive: ReadonlySet<number>;
+  owners: ReadonlySet<string>;
   ports: MidiPorts;
 }
 export const initialSnapshot: Snapshot = {
   interaction: 0,
-  transposeOffset: 0,
   parameters: { ...defaultParameters },
   mode: "audio",
   enabled: false,
   busy: false,
   error: false,
   active: new Set(),
-  keys: new Set(),
-  inactive: new Set(),
+  owners: new Set(),
   ports: { inputs: [], outputs: [], inputId: "", outputId: "" },
 };
 export function createController() {
@@ -48,7 +41,6 @@ export function createController() {
   const listeners = new Set<(state: Snapshot) => void>();
   const held = new Map<string, HeldNote>();
   const incoming = new Set<number>();
-  const timers = new Map<number, ReturnType<typeof setTimeout>>();
   const synth = createSynth();
   const recording = createRecording();
   let connection: Promise<void> | undefined;
@@ -57,37 +49,10 @@ export function createController() {
     state = { ...state, ...next };
     listeners.forEach((listener) => listener(state));
   }
-  function refresh(transposeOffset = state.transposeOffset) {
+  function refresh() {
     const active = new Set([...incoming].map((key) => key % 128));
-    const keys = new Set<number>();
-    const inactive = new Set(state.inactive);
-    for (const note of held.values()) {
-      active.add(note.pitch);
-      if (note.mapping) keys.add(note.mapping.code);
-    }
-    // Pitch-based sources (playback, audition, MIDI) have no physical key owner.
-    for (const key of mappings) {
-      if (active.has(key.noteNumber + transposeOffset)) keys.add(key.code);
-    }
-    for (const key of mappings) {
-      if (state.keys.has(key.code) === keys.has(key.code)) continue;
-      clearTimeout(timers.get(key.code));
-      timers.delete(key.code);
-      if (keys.has(key.code)) inactive.delete(key.code);
-      else {
-        inactive.add(key.code);
-        timers.set(
-          key.code,
-          setTimeout(() => {
-            timers.delete(key.code);
-            const next = new Set(state.inactive);
-            next.delete(key.code);
-            publish({ inactive: next });
-          }, 3000),
-        );
-      }
-    }
-    publish({ active, keys, inactive, transposeOffset });
+    for (const note of held.values()) active.add(note.pitch);
+    publish({ active, owners: new Set(held.keys()) });
   }
   const midi = createMidi(
     (
@@ -126,20 +91,16 @@ export function createController() {
   const sameOutput = (a: HeldNote, b: HeldNote) =>
     a.pitch === b.pitch &&
     (state.mode === "audio" || (a.channel ?? 0) === (b.channel ?? 0));
-  const capturePitch = (note: HeldNote) => note.recordingPitch ?? note.pitch;
   function releaseAll() {
     for (const note of held.values())
       send(note.pitch, false, note.channel, note.releaseVelocity);
     held.clear();
     incoming.clear();
     recording.finish();
-    timers.forEach(clearTimeout);
-    timers.clear();
     publish({
       interaction: state.interaction + 1,
       active: new Set(),
-      keys: new Set(),
-      inactive: new Set(),
+      owners: new Set(),
     });
   }
   return {
@@ -163,34 +124,17 @@ export function createController() {
         publish({ busy: false });
       }
     },
-    transpose(step: number | null) {
-      if (disposed || !state.enabled) return;
-      const offset = step === null ? 0 : state.transposeOffset + step;
-      if (offset !== state.transposeOffset && offset >= minTranspose && offset <= maxTranspose)
-        refresh(offset);
-    },
-    pressComputerKey(source: string, mapping: Readonly<KeyMapping>) {
-      this.press(source, {
-        pitch: mapping.noteNumber + state.transposeOffset,
-        recordingPitch: mapping.noteNumber,
-        mapping,
-      });
-    },
     press(source: string, note: HeldNote) {
       if (disposed || !state.enabled || held.has(source)) return;
       const sounding = Array.from(held.values()).some((item) =>
         sameOutput(item, note),
       );
-      held.set(source, note);
-      const recorded = capturePitch(note);
       if (
         !note.origin &&
-        ![...held.entries()].some(
-          ([owner, n]) =>
-            owner !== source && !n.origin && capturePitch(n) === recorded,
-        )
+        ![...held.values()].some((n) => !n.origin && n.pitch === note.pitch)
       )
-        recording.start(`local:${recorded}`, recorded);
+        recording.start(`local:${note.pitch}`, note.pitch);
+      held.set(source, note);
       if (!sounding) send(note.pitch, true, note.channel, note.velocity, note.arrangementTime);
       refresh();
     },
@@ -198,12 +142,11 @@ export function createController() {
       const note = held.get(source);
       if (!note || disposed) return;
       held.delete(source);
-      const recorded = capturePitch(note);
       if (
         !note.origin &&
-        ![...held.values()].some((n) => !n.origin && capturePitch(n) === recorded)
+        ![...held.values()].some((n) => !n.origin && n.pitch === note.pitch)
       )
-        recording.end(`local:${recorded}`);
+        recording.end(`local:${note.pitch}`);
       if (!Array.from(held.values()).some((item) => sameOutput(item, note)))
         send(note.pitch, false, note.channel, note.releaseVelocity);
       refresh();
@@ -213,9 +156,7 @@ export function createController() {
       for (const [owner, note] of held) if (note.origin !== "playback") this.release(owner);
       incoming.clear();
       recording.finish();
-      timers.forEach(clearTimeout);
-      timers.clear();
-      publish({ interaction: state.interaction + 1, inactive: new Set() });
+      publish({ interaction: state.interaction + 1 });
       this.releasePreview();
     },
     selectMode(mode: Mode) {

@@ -90,7 +90,7 @@ test('reflects incoming MIDI notes on both keyboards', async ({ page }) => {
   await expect(page.locator('.key_active')).toHaveCount(0);
 });
 
-test('transposes outgoing MIDI and releases the pitch held before a reset', async ({ page }) => {
+test('sends the resolved keyboard pitch through live MIDI and Melody playback', async ({ page }) => {
   await openApp(page);
   const key = page.locator('.computer_keys [data-code="70"]');
   await page.getByRole('button', { name: /^Right/ }).click();
@@ -104,6 +104,14 @@ test('transposes outgoing MIDI and releases the pitch held before a reset', asyn
   expect(await page.evaluate(() => window.midiMessages)).toEqual([
     [144, 62, 64], [144, 58, 64], [128, 58, 64], [128, 62, 64],
   ]);
+  await page.getByRole('button', { name: /^Right/ }).click();
+  await page.getByRole('tab', { name: 'Melody' }).click();
+  await page.evaluate(() => { window.midiMessages = []; });
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect.poll(() => page.evaluate(() =>
+    window.midiMessages.filter(([status]) => status === 144).slice(0, 2)
+  )).toEqual([[144, 62, 64], [144, 58, 64]]);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
 });
 
 for (const mode of ['input', 'output', 'none', 'denied', 'unsupported']) {
